@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Some station to play ® — PS1 &amp; Ruffle SWF Simulator</title>
+  <script src="https://unpkg.com/@ruffle-rs/ruffle"></script>
+  <script src="script.js" defer></script>
+  <style>
+    :root {
+      --ps-grey: #c8c6c1;
+      --ps-grey-light: #dcdad5;
+      --ps-grey-dark: #9e9b95;
+      --ps-shadow: #6e6c67;
+      --ps-vent: #3a3937;
+      --crt-bezel: #222326;
+      --crt-dark: #090a0d;
+      --led-off: #2f3b2f;
+      --led-on: #39ff14;
+      --accent-blue: #2e6db4;
+      --accent-red: #df0024;
+      --accent-yellow: #f3c300;
+      --accent-teal: #00ab9f;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at 50% 15%, #2b303c 0%, #14171f 65%, #0c0e13 100%);
+      color: #f0f2f5;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+      gap: 16px;
+    }
+
+    /* Top Control Bar */
+    .top-bar {
+      width: 100%;
+      max-width: 1200px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(10px);
+      border-radius: 14px;
+      padding: 12px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+      background: linear-gradient(90deg, #a7a3bc 0%, #e4e2ec 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 0 18px rgba(175, 160, 220, 0.25);
+    }
+
+    .brand-tag {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      background: rgba(255, 255, 255, 0.1);
+      padding: 3px 8px;
+      border-radius: 999px;
+      color: #c5cbe3;
+    }
+
+    .top-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .action-btn {
+      background: #2d3343;
+      color: #f4f6fb;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .action-btn:hover {
+      background: #3b4358;
+      transform: translateY(-1px);
+    }
+
+    .action-btn.primary {
+      background: linear-gradient(135deg, #2e6db4, #1b4f8c);
+      border-color: #5698e6;
+    }
+
+    .action-btn.primary:hover {
+      background: linear-gradient(135deg, #397ec9, #245fa6);
+    }
+
+    .action-btn.swf-btn {
+      background: linear-gradient(135deg, #c62828, #ef6c00);
+      border-color: #ffab40;
+      color: #fff;
+    }
+
+    .action-btn.swf-btn:hover {
+      background: linear-gradient(135deg, #d32f2f, #f57c00);
+    }
+
+    /* Main Stage */
+    .stage {
+      width: 100%;
+      max-width: 1200px;
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 960px) {
+      .stage {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Retro CRT TV */
+    .tv-cabinet {
+      background: linear-gradient(180deg, #32353d 0%, #1f2127 100%);
+      border-radius: 26px;
+      padding: 20px 22px 26px;
+      box-shadow:
+        0 24px 50px rgba(0, 0, 0, 0.65),
+        inset 0 2px 3px rgba(255, 255, 255, 0.15),
+        inset 0 -4px 8px rgba(0, 0, 0, 0.6);
+      border: 2px solid #3c404a;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .crt-bezel {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #0d0e12;
+      border-radius: 24px;
+      padding: 12px;
+      box-shadow:
+        inset 0 8px 22px rgba(0, 0, 0, 0.9),
+        0 2px 2px rgba(255, 255, 255, 0.08);
+      position: relative;
+    }
+
+    .crt-screen {
+      width: 100%;
+      height: 100%;
+      border-radius: 18px;
+      overflow: hidden;
+      position: relative;
+      background: var(--crt-dark);
+      box-shadow: inset 0 0 45px rgba(0, 0, 0, 0.85);
+    }
+
+    #crtCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: pixelated;
+    }
+
+    /* Ruffle Mount Layer inside CRT */
+    #ruffleMount {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: none;
+      z-index: 4;
+      background: #000;
+    }
+
+    #ruffleMount.active {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #ruffleMount ruffle-player {
+      width: 100% !important;
+      height: 100% !important;
+      display: block;
+    }
+
+    .ruffle-hud {
+      position: absolute;
+      bottom: 8px;
+      left: 10px;
+      right: 10px;
+      z-index: 6;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(10, 14, 24, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 0.72rem;
+      color: #e2e8f0;
+      backdrop-filter: blur(4px);
+    }
+
+    .ruffle-hud.active {
+      display: flex;
+    }
+
+    .ruffle-hud-btns {
+      display: flex;
+      gap: 6px;
+    }
+
+    .hud-mini-btn {
+      background: #283044;
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 5px;
+      padding: 3px 8px;
+      font-size: 0.68rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .hud-mini-btn:hover {
+      background: #3a4663;
+    }
+
+    /* CRT Scanlines & Glass Glare */
+    .crt-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      background:
+        linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.24) 50%),
+        radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.08), transparent 55%);
+      background-size: 100% 3px, 100% 100%;
+    }
+
+    .crt-no-signal {
+      position: absolute;
+      inset: 0;
+      z-index: 7;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle, #14171f 0%, #07080b 100%);
+      color: #4f586e;
+      font-family: 'Courier New', monospace;
+      font-size: 0.95rem;
+      letter-spacing: 2px;
+      gap: 8px;
+      transition: opacity 0.25s ease;
+    }
+
+    .crt-no-signal.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .crt-osd {
+      position: absolute;
+      top: 14px;
+      left: 16px;
+      z-index: 8;
+      font-family: 'Courier New', monospace;
+      font-weight: 700;
+      font-size: 0.85rem;
+      color: #39ff14;
+      text-shadow: 0 0 6px rgba(57, 255, 20, 0.7);
+      background: rgba(0, 0, 0, 0.6);
+      padding: 4px 10px;
+      border-radius: 4px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    .crt-osd.visible {
+      opacity: 1;
+    }
+
+    .tv-footer {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 8px;
+      color: #8f96a8;
+      font-size: 0.76rem;
+      letter-spacing: 1px;
+    }
+
+    /* Hardware Column */
+    .hardware-col {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    /* PS1 Console Unit */
+    .ps1-console {
+      background: linear-gradient(180deg, var(--ps-grey-light) 0%, var(--ps-grey) 65%, var(--ps-grey-dark) 100%);
+      border-radius: 16px;
+      padding: 18px 20px 14px;
+      box-shadow:
+        0 18px 36px rgba(0, 0, 0, 0.55),
+        inset 0 2px 2px rgba(255, 255, 255, 0.75),
+        inset 0 -5px 0 var(--ps-shadow);
+      position: relative;
+      color: #3b3a38;
+    }
+
+    .console-top-deck {
+      display: grid;
+      grid-template-columns: 92px 1fr 92px;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .side-vents {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .vent-slot {
+      height: 4px;
+      background: var(--ps-vent);
+      border-radius: 2px;
+      box-shadow: inset 0 1px 1px #000, 0 1px 0 rgba(255, 255, 255, 0.45);
+    }
+
+    .hw-btn-group {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .ps-hw-btn {
+      width: 72px;
+      height: 34px;
+      border-radius: 17px;
+      border: none;
+      background: linear-gradient(180deg, #e5e3de 0%, #bebcb6 100%);
+      box-shadow:
+        0 4px 0 #7c7a74,
+        0 6px 10px rgba(0, 0, 0, 0.25),
+        inset 0 1px 1px #fff;
+      font-size: 0.66rem;
+      font-weight: 800;
+      letter-spacing: 0.8px;
+      color: #3d3c39;
+      cursor: pointer;
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+
+    .ps-hw-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #7c7a74, inset 0 1px 2px rgba(0, 0, 0, 0.25);
+    }
+
+    .ps-hw-btn.reset-btn {
+      width: 56px;
+      height: 24px;
+      font-size: 0.6rem;
+    }
+
+    .led-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.64rem;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+    }
+
+    .power-led {
+      width: 11px;
+      height: 6px;
+      border-radius: 2px;
+      background: var(--led-off);
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.7);
+      transition: all 0.2s ease;
+    }
+
+    .power-led.on {
+      background: var(--led-on);
+      box-shadow: 0 0 10px var(--led-on), 0 0 20px rgba(57, 255, 20, 0.6);
+    }
+
+    /* Circular CD Drive Lid */
+    .cd-bay-wrap {
+      position: relative;
+      width: 196px;
+      height: 196px;
+      margin: 0 auto;
+      border-radius: 50%;
+      background: #232428;
+      box-shadow:
+        inset 0 6px 16px rgba(0, 0, 0, 0.85),
+        0 2px 0 rgba(255, 255, 255, 0.6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .cd-spindle {
+      width: 174px;
+      height: 174px;
+      border-radius: 50%;
+      background: radial-gradient(circle, #18191c 0%, #2c2f36 100%);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.3s ease;
+    }
+
+    .cd-spindle.spinning {
+      animation: spinDisc 0.85s linear infinite;
+    }
+
+    @keyframes spinDisc {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .inserted-disc-art {
+      width: 168px;
+      height: 168px;
+      border-radius: 50%;
+      position: relative;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 14px;
+      text-align: center;
+      box-shadow: 0 0 12px rgba(0, 0, 0, 0.7);
+      overflow: hidden;
+    }
+
+    .inserted-disc-art.has-disc {
+      display: flex;
+    }
+
+    .inserted-disc-art::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: conic-gradient(
+        from 25deg,
+        rgba(255, 255, 255, 0.25),
+        rgba(0, 229, 255, 0.15),
+        rgba(255, 64, 129, 0.15),
+        rgba(255, 255, 255, 0.25)
+      );
+      pointer-events: none;
+    }
+
+    .disc-badge {
+      background: #ffffff;
+      font-size: 0.55rem;
+      font-weight: 900;
+      padding: 2px 7px;
+      border-radius: 999px;
+      letter-spacing: 0.7px;
+      z-index: 1;
+    }
+
+    .disc-title {
+      font-size: 0.68rem;
+      font-weight: 900;
+      color: #fff;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+      max-width: 130px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      z-index: 1;
+    }
+
+    .disc-sub {
+      font-size: 0.56rem;
+      font-family: 'Courier New', monospace;
+      color: rgba(255, 255, 255, 0.9);
+      z-index: 1;
+    }
+
+    .spindle-hub {
+      position: absolute;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #555, #181818);
+      border: 3px solid #999;
+      z-index: 2;
+    }
+
+    .cd-lid {
+      position: absolute;
+      inset: 2px;
+      border-radius: 50%;
+      background: linear-gradient(145deg, #d7d5d0 0%, #b5b2ac 100%);
+      border: 2px solid #8d8a84;
+      box-shadow:
+        0 4px 10px rgba(0, 0, 0, 0.4),
+        inset 0 2px 3px rgba(255, 255, 255, 0.75);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transform-origin: top center;
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+      z-index: 3;
+    }
+
+    .cd-lid.open {
+      transform: perspective(500px) rotateX(68deg) translateY(-18px);
+      opacity: 0.22;
+      pointer-events: none;
+    }
+
+    .ps-four-color {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      font-weight: 900;
+      font-size: 1.35rem;
+      letter-spacing: -1px;
+    }
+
+    .lid-brand-text {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: #464440;
+      letter-spacing: 0.3px;
+    }
+
+    .console-front-ports {
+      margin-top: 14px;
+      padding-top: 10px;
+      border-top: 2px solid #9e9b95;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #4a4844;
+    }
+
+    .port-slots {
+      display: flex;
+      gap: 8px;
+    }
+
+    .mem-slot {
+      width: 44px;
+      height: 10px;
+      background: #2b2a28;
+      border-radius: 2px;
+      box-shadow: inset 0 2px 3px #000;
+    }
+
+    /* Disc Library Shelf */
+    .disc-shelf {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px dashed rgba(255, 255, 255, 0.22);
+      border-radius: 14px;
+      padding: 12px 14px;
+      transition: all 0.2s ease;
+    }
+
+    .disc-shelf.drag-over {
+      background: rgba(255, 145, 0, 0.14);
+      border-color: #ffab40;
+      box-shadow: 0 0 20px rgba(255, 145, 0, 0.25);
+    }
+
+    .shelf-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #dce2f0;
+    }
+
+    .folder-filter-bar {
+      display: none;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .folder-pill {
+      background: rgba(255, 255, 255, 0.08);
+      color: #cbd5e1;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 0.72rem;
+      cursor: pointer;
+    }
+
+    .folder-pill.active {
+      background: #ef6c00;
+      border-color: #ffab40;
+      color: #fff;
+      font-weight: 700;
+    }
+
+    .disc-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+      gap: 10px;
+      max-height: 195px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .disc-card {
+      background: rgba(20, 24, 34, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .disc-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+
+    .disc-card.inserted {
+      border-color: #39ff14;
+      box-shadow: 0 0 12px rgba(57, 255, 20, 0.25);
+      background: rgba(30, 44, 34, 0.9);
+    }
+
+    .mini-cd {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      margin-bottom: 6px;
+      box-shadow: 0 4px 8px rgba(0, 0, 0, 0.45);
+    }
+
+    .mini-cd::after {
+      content: "";
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #141822;
+      border: 2px solid rgba(255, 255, 255, 0.65);
+    }
+
+    .mini-cd-tag {
+      position: absolute;
+      top: 5px;
+      background: #fff;
+      font-size: 0.48rem;
+      font-weight: 900;
+      padding: 1px 4px;
+      border-radius: 4px;
+    }
+
+    .disc-card-title {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #f1f5f9;
+      width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .disc-card-genre {
+      font-size: 0.62rem;
+      color: #94a3b8;
+      width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* DualShock-Style Controller */
+    .controller-unit {
+      background: linear-gradient(180deg, #d6d4cf 0%, #b4b1ab 100%);
+      border-radius: 24px;
+      padding: 14px 22px;
+      box-shadow:
+        0 14px 28px rgba(0, 0, 0, 0.5),
+        inset 0 2px 2px rgba(255, 255, 255, 0.75),
+        inset 0 -4px 0 #7c7973;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      color: #3a3936;
+    }
+
+    .shoulder-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 0 18px;
+    }
+
+    .shoulder-btn {
+      background: #8f8c86;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 4px 22px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #5b5954;
+    }
+
+    .shoulder-btn.active,
+    .shoulder-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #5b5954;
+      background: #2e6db4;
+    }
+
+    .pad-body {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    /* D-Pad */
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 30px);
+      grid-template-rows: repeat(3, 30px);
+      gap: 2px;
+    }
+
+    .dpad-btn {
+      background: #36373b;
+      color: #d0d3dc;
+      border: none;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #1b1c1e;
+    }
+
+    .dpad-btn.active,
+    .dpad-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #1b1c1e;
+      background: #555861;
+    }
+
+    .dpad-center {
+      background: #2c2d30;
+      border-radius: 4px;
+    }
+
+    /* Center Start / Select */
+    .center-controls {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .center-logo {
+      font-size: 0.68rem;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      color: #52504c;
+    }
+
+    .meta-btns {
+      display: flex;
+      gap: 12px;
+    }
+
+    .meta-btn {
+      background: #48494e;
+      color: #e2e8f0;
+      border: none;
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 0.62rem;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 2px 0 #232427;
+    }
+
+    .meta-btn.active,
+    .meta-btn:active {
+      transform: translateY(2px);
+      background: #2e6db4;
+    }
+
+    .analog-led {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #4a2525;
+    }
+
+    .controller-unit.powered .analog-led {
+      background: #ff2a2a;
+      box-shadow: 0 0 8px #ff2a2a;
+    }
+
+    /* Face Buttons */
+    .face-pad {
+      display: grid;
+      grid-template-columns: repeat(3, 32px);
+      grid-template-rows: repeat(3, 32px);
+      gap: 2px;
+    }
+
+    .face-btn {
+      border-radius: 50%;
+      border: none;
+      background: #36373b;
+      font-weight: 900;
+      font-size: 0.9rem;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #1b1c1e;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .face-btn.active,
+    .face-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #1b1c1e;
+    }
+
+    .btn-tri { color: #00e676; }
+    .btn-cir { color: #ff5252; }
+    .btn-crs { color: #40c4ff; }
+    .btn-sqr { color: #ff80ab; }
+  </style>
+</head>
+<body>
+
+  <!-- Top Utility & SWF Loader Bar -->
+  <header class="top-bar">
+    <div class="brand-lockup">
+      <span class="brand-title">Some station to play ®</span>
+      <span class="brand-tag">32-Bit + Ruffle SWF</span>
+    </div>
+
+    <div class="top-actions">
+      <button id="btnLoadDir" class="action-btn swf-btn" title="Pick a folder full of .swf files">
+        📁 Load SWF Folder
+      </button>
+      <button id="btnLoadFile" class="action-btn" title="Pick one or more .swf files">
+        ⚡ Load .SWF File
+      </button>
+      <button id="btnClearSwfs" class="action-btn" style="display:none;">
+        🗑️ Clear SWFs
+      </button>
+      <button id="btnQuickBoot" class="action-btn primary">
+        ▶ Quick Auto-Boot
+      </button>
+      <button id="btnMute" class="action-btn">
+        🔊 Audio: ON
+      </button>
+    </div>
+
+    <!-- Hidden File & Directory Pickers -->
+    <input type="file" id="swfDirInput" webkitdirectory directory multiple hidden />
+    <input type="file" id="swfFileInput" accept=".swf" multiple hidden />
+  </header>
+
+  <!-- Main Emulator Stage -->
+  <main class="stage">
+
+    <!-- Left: CRT Television -->
+    <section class="tv-cabinet">
+      <div class="crt-bezel">
+        <div id="crtScreen" class="crt-screen">
+          <canvas id="crtCanvas" width="640" height="480"></canvas>
+
+          <!-- Ruffle SWF Player Container -->
+          <div id="ruffleMount"></div>
+          <div id="ruffleHud" class="ruffle-hud">
+            <span id="ruffleTitleTag">SWF READY</span>
+            <div class="ruffle-hud-btns">
+              <button id="btnRuffleMute" class="hud-mini-btn">Mute SWF</button>
+              <button id="btnRuffleFullscreen" class="hud-mini-btn">Fullscreen</button>
+              <button id="btnRuffleEject" class="hud-mini-btn">Eject</button>
+            </div>
+          </div>
+
+          <div class="crt-overlay"></div>
+          <div id="crtOsd" class="crt-osd">AV-1</div>
+          <div id="crtNoSignal" class="crt-no-signal">
+            <div>VIDEO 1 — NO SIGNAL</div>
+            <div style="font-size:0.72rem;color:#394154;">PRESS POWER ON CONSOLE</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="tv-footer">
+        <span>TRINITRON STEREO CRT • 60Hz NTSC</span>
+        <span>KEYS: ARROWS/WASD • Z=✕ • X=□ • C=○ • ENTER=START</span>
+      </div>
+    </section>
+
+    <!-- Right: Console Hardware, Disc Shelf & Controller -->
+    <section class="hardware-col">
+
+      <!-- PS1 Console -->
+      <div id="ps1Console" class="ps1-console">
+        <div class="console-top-deck">
+          <!-- Left Power / Reset -->
+          <div>
+            <div class="side-vents">
+              <div class="vent-slot"></div>
+              <div class="vent-slot"></div>
+              <div class="vent-slot"></div>
+            </div>
+            <div class="hw-btn-group">
+              <div class="led-row">
+                <span id="powerLed" class="power-led"></span>
+                <span>POWER</span>
+              </div>
+              <button id="btnPower" class="ps-hw-btn">POWER</button>
+              <button id="btnReset" class="ps-hw-btn reset-btn">RESET</button>
+            </div>
+          </div>
+
+          <!-- Center CD-ROM Drive -->
+          <div class="cd-bay-wrap" title="Drag & drop a .swf file or folder onto the disc lid">
+            <div id="cdSpindle" class="cd-spindle">
+              <div id="insertedDiscLabel" class="inserted-disc-art"></div>
+              <div class="spindle-hub"></div>
+            </div>
+            <div id="cdLid" class="cd-lid">
+              <div class="ps-four-color">
+                <span style="color:#df0024;">S</span>
+                <span style="color:#f3c300;">S</span>
+                <span style="color:#00ab9f;">T</span>
+                <span style="color:#2e6db4;">P</span>
+              </div>
+              <div class="lid-brand-text">Some station to play</div>
+            </div>
+          </div>
+
+          <!-- Right Open Lid -->
+          <div>
+            <div class="side-vents">
+              <div class="vent-slot"></div>
+              <div class="vent-slot"></div>
+              <div class="vent-slot"></div>
+            </div>
+            <div class="hw-btn-group">
+              <div class="led-row"><span>CD-ROM</span></div>
+              <button id="btnOpen" class="ps-hw-btn">OPEN</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="console-front-ports">
+          <div class="port-slots">
+            <div class="mem-slot" title="Memory Card Slot 1"></div>
+            <div class="mem-slot" title="Memory Card Slot 2"></div>
+          </div>
+          <span id="statusText">Console OFF — Load a SWF Folder or pick a CD-ROM</span>
+        </div>
+      </div>
+
+      <!-- Interactive Disc Shelf & Drag-and-Drop Zone -->
+      <div id="discShelf" class="disc-shelf">
+        <div class="shelf-header">
+          <span>💿 DISC LIBRARY (Click to Insert or Drag &amp; Drop SWF Folder Here)</span>
+          <span id="discCountBadge">4 Built-In Discs</span>
+        </div>
+        <div id="folderFilterBar" class="folder-filter-bar"></div>
+        <div id="discGrid" class="disc-grid"></div>
+      </div>
+
+      <!-- DualShock Controller -->
+      <div id="ps1Controller" class="controller-unit">
+        <div class="shoulder-row">
+          <button class="shoulder-btn" data-btn="l1">L1</button>
+          <button class="shoulder-btn" data-btn="r1">R1</button>
+        </div>
+
+        <div class="pad-body">
+          <!-- D-Pad -->
+          <div class="dpad">
+            <div></div>
+            <button class="dpad-btn" data-btn="up">▲</button>
+            <div></div>
+            <button class="dpad-btn" data-btn="left">◀</button>
+            <div class="dpad-center"></div>
+            <button class="dpad-btn" data-btn="right">▶</button>
+            <div></div>
+            <button class="dpad-btn" data-btn="down">▼</button>
+            <div></div>
+          </div>
+
+          <!-- Select / Start -->
+          <div class="center-controls">
+            <div class="center-logo">Some station to play</div>
+            <div class="meta-btns">
+              <button class="meta-btn" data-btn="select">SELECT</button>
+              <button class="meta-btn" data-btn="start">START</button>
+            </div>
+            <div class="analog-led" title="Controller Power Indicator"></div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="face-pad">
+            <div></div>
+            <button class="face-btn btn-tri" data-btn="triangle">△</button>
+            <div></div>
+            <button class="face-btn btn-sqr" data-btn="square">□</button>
+            <div></div>
+            <button class="face-btn btn-cir" data-btn="circle">○</button>
+            <div></div>
+            <button class="face-btn btn-crs" data-btn="cross">✕</button>
+            <div></div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+  </main>
+</body>
+</html>
